@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>عارض الملفات</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
+
+:root {
+    --accent: #7c5cfc;
+    --accent2: #00f0ff;
+    --accent3: #ff3cac;
+    --glow: rgba(124,92,252,0.5);
+    --bg-main: #090912;
+    --bg-sidebar: #0e0e1c;
+    --bg-content: #111120;
+    --text: #e8e8ff;
+    --dim: rgba(255,255,255,0.4);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg-main);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    top: -30%; right: -20%;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(124,92,252,0.12) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+}
+body::after {
+    content: '';
+    position: fixed;
+    bottom: -20%; left: -10%;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(0,240,255,0.07) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+}
+
+.sidebar {
+    width: 270px;
+    background: var(--bg-sidebar);
+    padding: 28px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    z-index: 10;
+    border-left: 1px solid rgba(124,92,252,0.15);
+    box-shadow: 8px 0 40px rgba(0,0,0,0.5);
+    overflow-y: auto;
+}
+
+.section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    padding-bottom: 10px;
+}
+
+.section-title::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 100%; height: 1px;
+    background: linear-gradient(to left, var(--accent2), transparent);
+    opacity: 0.3;
+}
+
+.file-list { display: flex; flex-direction: column; gap: 6px; }
+
+.file-item {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.file-item::before {
+    content: '';
+    position: absolute;
+    right: 0; top: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+    opacity: 0;
+    transition: all 0.25s ease;
+    border-radius: 0 10px 10px 0;
+}
+
+.file-item:hover {
+    background: rgba(124,92,252,0.1);
+    border-color: rgba(124,92,252,0.3);
+    transform: translateX(-3px);
+}
+.file-item:hover::before {
+    opacity: 0.7;
+    box-shadow: 0 0 8px var(--accent), 0 0 20px var(--accent);
+}
+
+.file-item.active {
+    background: rgba(124,92,252,0.18);
+    border-color: rgba(124,92,252,0.5);
+    color: white;
+    transform: translateX(-3px);
+}
+.file-item.active::before {
+    opacity: 1;
+    box-shadow: 0 0 10px var(--accent), 0 0 30px var(--accent), 0 0 50px rgba(124,92,252,0.3);
+}
+.file-item.active .marker-dot {
+    background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2), 0 0 15px var(--accent2);
+}
+
+.marker-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    flex-shrink: 0;
+    transition: all 0.25s;
+}
+
+.theory-item .marker-dot { background: rgba(255,60,172,0.3); }
+.theory-item:hover .marker-dot,
+.theory-item.active .marker-dot {
+    background: var(--accent3);
+    box-shadow: 0 0 6px var(--accent3), 0 0 15px var(--accent3);
+}
+.theory-item.active::before {
+    background: var(--accent3);
+    box-shadow: 0 0 10px var(--accent3), 0 0 30px var(--accent3);
+}
+.theory-item:hover::before {
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3), 0 0 20px var(--accent3);
+}
+
+.content {
+    flex: 1;
+    padding: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    z-index: 10;
+    overflow: hidden;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.app-title {
+    font-size: 22px;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent2) 0%, var(--accent) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+}
+
+.search-wrapper { position: relative; width: 280px; }
+
+.search-icon {
+    position: absolute;
+    right: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px; z-index: 1;
+    pointer-events: none;
+    opacity: 0.5;
+    transition: opacity 0.3s;
+}
+.search-wrapper:focus-within .search-icon { opacity: 1; }
+
+.search {
+    width: 100%;
+    padding: 11px 42px 11px 16px;
+    border-radius: 50px;
+    border: 1px solid rgba(124,92,252,0.2);
+    outline: none;
+    background: rgba(124,92,252,0.07);
+    color: white;
+    font-family: 'Cairo', sans-serif;
+    font-size: 14px;
+    transition: all 0.3s ease;
+}
+.search::placeholder { color: var(--dim); font-family: 'Cairo', sans-serif; }
+.search:focus {
+    border-color: var(--accent);
+    background: rgba(124,92,252,0.13);
+    box-shadow: 0 0 0 3px rgba(124,92,252,0.15), 0 0 25px rgba(124,92,252,0.15);
+}
+
+.search-glow {
+    position: absolute;
+    bottom: -4px; left: 10%;
+    width: 80%; height: 8px;
+    background: var(--accent);
+    filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.search-wrapper:focus-within .search-glow { opacity: 0.5; }
+
+.file-content {
+    flex: 1;
+    background: var(--bg-content);
+    border-radius: 20px;
+    padding: 32px;
+    font-size: 16px;
+    line-height: 1.8;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+    overflow-y: auto;
+    border: 1px solid rgba(255,255,255,0.04);
+    position: relative;
+}
+.file-content::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle at top right, rgba(124,92,252,0.08), transparent 70%);
+    border-radius: 0 20px 0 0;
+    pointer-events: none;
+}
+
+/* ─── States ─── */
+.empty-state, .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    color: var(--dim);
+}
+.empty-state .icon, .loading-state .icon { font-size: 48px; opacity: 0.4; }
+.empty-state p, .loading-state p { font-size: 15px; font-weight: 600; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+    width: 36px; height: 36px;
+    border: 3px solid rgba(124,92,252,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    color: #ff3cac;
+}
+.error-state .icon { font-size: 48px; }
+.error-state p { font-size: 15px; font-weight: 600; }
+
+/* ─── JSON Viewer ─── */
+.json-viewer { display: flex; flex-direction: column; gap: 10px; }
+
+.json-header {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(124,92,252,0.2);
+    text-transform: uppercase;
+}
+
+.json-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+    transition: all 0.2s;
+}
+.json-row:hover {
+    background: rgba(124,92,252,0.08);
+    border-color: rgba(124,92,252,0.2);
+}
+
+.json-key {
+    color: var(--accent2);
+    font-weight: 700;
+    font-size: 14px;
+    min-width: 90px;
+    flex-shrink: 0;
+}
+.json-colon { color: var(--dim); font-size: 14px; flex-shrink: 0; }
+
+.json-value { color: var(--text); font-size: 15px; word-break: break-word; flex: 1; }
+.json-value.is-number { color: #ff9f43; }
+.json-value.is-bool   { color: #ff3cac; }
+.json-value.is-null   { color: var(--dim); font-style: italic; }
+.json-value.is-array, .json-value.is-object {
+    color: var(--accent);
+    font-size: 13px;
+    white-space: pre-wrap;
+    font-family: monospace;
+}
+
+.json-nested {
+    padding-right: 20px;
+    border-right: 2px solid rgba(124,92,252,0.3);
+    margin-right: 10px;
+    margin-top: 8px;
+}
+
+/* ─── Words display (JSON Maker output) ─── */
+.words-display {
+    display: inline;
+    line-height: 2;
+}
+
+/* ─── Array chips ─── */
+.array-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-right: 16px; margin-top: 6px; }
+.array-chip {
+    background: rgba(124,92,252,0.15);
+    border: 1px solid rgba(124,92,252,0.3);
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text);
+}
+
+/* ─── Search highlight ─── */
+mark.search-highlight {
+    background: rgba(124,92,252,0.35);
+    color: white;
+    border-radius: 3px;
+    padding: 0 2px;
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(124,92,252,0.4); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+</style>
+</head>
+
+<body>
+<div class="sidebar">
+    <div>
+        <div class="section-title">📄 معلومات</div>
+        <div id="infoList" class="file-list"></div>
+    </div>
+    <div>
+        <div class="section-title">🧠 نظريات</div>
+        <div id="theoryList" class="file-list"></div>
+    </div>
+</div>
+
+<div class="content">
+    <div class="topbar">
+        <div class="app-title">adhmso</div>
+        <div class="search-wrapper">
+            <span class="search-icon">🔍</span>
+            <input class="search" type="text" id="searchInput" placeholder="ابحث في المحتوى...">
+            <div class="search-glow"></div>
+        </div>
+    </div>
+    <div class="file-content" id="fileContent">
+        <div class="empty-state">
+            <div class="icon">📂</div>
+            <p>اختر ملفاً من القائمة لعرض محتواه</p>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════ */
+let currentRawText = "";   // النص الخام للبحث فيه
+let currentHTML    = "";   // HTML بدون تمييز
+let currentFile    = "";
+
+/* ═══════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════ */
+
+// تنظيف الـ JSON من trailing commas
+function fixJSON(str) {
+    return str.replace(/,\s*([}\]])/g, '$1').trim();
+}
+
+// Escape HTML لمنع XSS وتجنب كسر الـ markup
+function esc(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// تمييز البحث — يشتغل على النص الخام فقط لتجنب كسر HTML
+function highlightInText(text, query) {
+    if (!query.trim()) return text;
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(`(${escaped})`, 'gi'),
+        '<mark class="search-highlight">$1</mark>');
+}
+
+/* ═══════════════════════════════════════════════════
+   TEXT PARSER (نص عادي أو قيمة info)
+   يدعم:
+   - #rrggbb  → لون
+   - !N       → حجم (كل كلمة أو السطر كله)
+   - <img=x>  → صورة
+   - <dn=x>   → رابط تنزيل
+═══════════════════════════════════════════════════ */
+function parseText(text) {
+    const lines = text.split("\n");
+    let html = "";
+
+    lines.forEach(line => {
+        // صورة
+        const imgMatch = line.match(/<img\s*=\s*([^>]+)>/i);
+        if (imgMatch) {
+            html += `<div style="margin:15px 0;">
+                <img src="/${esc(imgMatch[1].trim())}"
+                     style="max-width:100%;border-radius:15px;box-shadow:0 10px 30px rgba(0,0,0,0.5);"
+                     onerror="this.style.opacity=0.3;this.alt='صورة غير موجودة'">
+            </div>`;
+            return;
+        }
+
+        // رابط تنزيل
+        const dnMatch = line.match(/<dn\s*=\s*([^>]+)>/i);
+        if (dnMatch) {
+            const file = dnMatch[1].trim();
+            html += `<div style="margin:15px 0;">
+                <a href="/${esc(file)}" download
+                   style="background:linear-gradient(135deg,#7c5cfc,#00f0ff);
+                          padding:10px 22px;border-radius:12px;text-decoration:none;
+                          color:white;font-weight:bold;display:inline-block;
+                          box-shadow:0 10px 25px rgba(124,92,252,0.4);">
+                    ⬇ تحميل ${esc(file)}
+                </a>
+            </div>`;
+            return;
+        }
+
+        // استخراج الخصائص من السطر
+        let color = null;
+        let size  = null;
+        let clean = line;
+
+        const colorMatch = clean.match(/#([0-9a-fA-F]{6})\b/);
+        if (colorMatch) {
+            color = "#" + colorMatch[1];
+            clean = clean.replace(colorMatch[0], "").trim();
+        }
+
+        const sizeMatch = clean.match(/!(\d+)/);
+        if (sizeMatch) {
+            const n = parseInt(sizeMatch[1]);
+            size = n >= 15 ? "28px" : n >= 10 ? "20px" : "14px";
+            clean = clean.replace(sizeMatch[0], "").trim();
+        }
+
+        if (clean.trim()) {
+            const colorStyle = color ? `color:${color};` : "";
+            const sizeStyle  = size  ? `font-size:${size};` : "";
+            html += `<div style="${colorStyle}${sizeStyle}margin-bottom:10px;">${esc(clean)}</div>`;
+        }
+    });
+
+    return html || `<span style="color:var(--dim);font-style:italic;">فارغ</span>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   WORDS RENDERER  (ناتج JSON Maker)
+   يعرض مصفوفة words بشكل بصري
+═══════════════════════════════════════════════════ */
+function renderWords(wordsArr) {
+    if (!Array.isArray(wordsArr) || !wordsArr.length) return "";
+
+    let html = `<div class="words-display">`;
+    wordsArr.forEach(item => {
+        if (typeof item !== "object" || !item.word) {
+            html += `<span>${esc(String(item))} </span>`;
+            return;
+        }
+
+        let style = "";
+        if (item.color)    style += `color:${esc(item.color)};`;
+        if (item.fontSize) style += `font-size:${parseInt(item.fontSize)}px;`;
+        if (item.bold)     style += `font-weight:bold;`;
+
+        if (item.download) {
+            html += `<a href="/${esc(item.download)}" download
+                        style="${style}text-decoration:underline;cursor:pointer;">⬇ ${esc(item.word)}</a> `;
+        } else {
+            html += `<span style="${style}">${esc(item.word)}</span> `;
+        }
+    });
+    html += `</div>`;
+    return html;
+}
+
+/* ═══════════════════════════════════════════════════
+   JSON RENDERER  (FIX: لا nested json-viewer)
+═══════════════════════════════════════════════════ */
+function renderJSONRows(obj) {
+    let html = "";
+
+    for (const [key, value] of Object.entries(obj)) {
+
+        // ─ Object متداخل
+        if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+            html += `<div class="json-row" style="flex-direction:column;">
+                <div style="display:flex;gap:12px;align-items:center;">
+                    <span class="json-key">${esc(key)}</span>
+                    <span class="json-colon">:</span>
+                    <span style="color:var(--accent);font-size:13px;">{ ${Object.keys(value).length} خاصية }</span>
+                </div>
+                <div class="json-nested">${renderJSONRows(value)}</div>
+            </div>`;
+            continue;
+        }
+
+        // ─ Array
+        if (Array.isArray(value)) {
+            html += `<div class="json-row" style="flex-direction:column;">
+                <div style="display:flex;gap:12px;align-items:center;">
+                    <span class="json-key">${esc(key)}</span>
+                    <span class="json-colon">:</span>
+                    <span style="color:var(--accent3);font-size:13px;">[ ${value.length} عناصر ]</span>
+                </div>
+                <div class="array-chips">
+                    ${value.map(item =>
+                        `<span class="array-chip">${typeof item === "object" ? esc(JSON.stringify(item)) : esc(String(item))}</span>`
+                    ).join("")}
+                </div>
+            </div>`;
+            continue;
+        }
+
+        // ─ قيمة عادية
+        let displayHTML = "";
+        let cls = "";
+
+        if (value === null) {
+            displayHTML = "null"; cls = "is-null";
+        } else if (typeof value === "boolean") {
+            displayHTML = value ? "true" : "false"; cls = "is-bool";
+        } else if (typeof value === "number") {
+            displayHTML = esc(String(value)); cls = "is-number";
+        } else {
+            // string — نمرره على parseText
+            displayHTML = parseText(String(value));
+        }
+
+        // كاشف اللون (hex swatch) — فقط للقيم العادية
+        let swatch = "";
+        const hexMatch = String(value).match(/#([0-9a-fA-F]{6})\b/);
+        if (hexMatch && typeof value === "string") {
+            swatch = `<span style="display:inline-block;width:14px;height:14px;
+                                   background:#${hexMatch[1]};border-radius:3px;
+                                   margin-right:6px;vertical-align:middle;
+                                   box-shadow:0 0 6px #${hexMatch[1]};"></span>`;
+        }
+
+        html += `<div class="json-row">
+            <span class="json-key">${esc(key)}</span>
+            <span class="json-colon">:</span>
+            <span class="json-value ${cls}">${swatch}${displayHTML}</span>
+        </div>`;
+    }
+
+    return html;
+}
+
+function parseJSON(obj, filePath) {
+    const header = `<div class="json-header">🗂 JSON · ${esc(filePath.replace("/",""))}</div>`;
+
+    // ناتج JSON Maker — info + words اختيارياً
+    if (typeof obj.info === "string") {
+        const content = obj.words
+            ? renderWords(obj.words)          // عرض الكلمات بالألوان
+            : `<div>${parseText(obj.info)}</div>`;  // نص عادي
+
+        return header +
+            `<div class="json-viewer">
+                <div class="json-row">
+                    <span class="json-value" style="flex:1;line-height:2;">${content}</span>
+                </div>
+            </div>`;
+    }
+
+    return header + `<div class="json-viewer">${renderJSONRows(obj)}</div>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   SEARCH — يعمل على النص الخام لتجنب كسر HTML
+═══════════════════════════════════════════════════ */
+function applySearch(query) {
+    const container = document.getElementById("fileContent");
+    if (!currentHTML) return;
+
+    if (!query.trim()) {
+        container.innerHTML = currentHTML;
+        return;
+    }
+
+    // طريقة آمنة: نستبدل النصوص داخل text nodes فقط
+    container.innerHTML = currentHTML;
+    highlightTextNodes(container, query);
+}
+
+function highlightTextNodes(node, query) {
+    if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent;
+        if (!text.trim()) return;
+        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${escaped})`, 'gi');
+        if (regex.test(text)) {
+            const span = document.createElement('span');
+            span.innerHTML = text.replace(regex, '<mark class="search-highlight">$1</mark>');
+            node.parentNode.replaceChild(span, node);
+        }
+    } else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'SCRIPT') {
+        Array.from(node.childNodes).forEach(child => highlightTextNodes(child, query));
+    }
+}
+
+/* ═══════════════════════════════════════════════════
+   FILE LOADER
+═══════════════════════════════════════════════════ */
+function loadFile(filePath) {
+    currentFile = filePath;
+    const container = document.getElementById("fileContent");
+
+    container.innerHTML = `<div class="loading-state"><div class="spinner"></div><p>جاري التحميل...</p></div>`;
+
+    fetch(filePath)
+        .then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+        })
+        .then(text => {
+            const trimmed = text.trim();
+
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                try {
+                    const parsed = JSON.parse(fixJSON(trimmed));
+                    currentHTML = Array.isArray(parsed)
+                        ? `<div class="json-viewer">${parsed.map((item, i) =>
+                            typeof item === "object"
+                                ? `<details open style="margin-bottom:8px;">
+                                    <summary style="cursor:pointer;color:var(--accent2);font-weight:700;
+                                                    padding:8px 12px;background:rgba(124,92,252,0.1);
+                                                    border-radius:8px;list-style:none;">
+                                        عنصر ${i + 1}
+                                    </summary>
+                                    <div style="padding:8px 0 0 16px;">${renderJSONRows(item)}</div>
+                                  </details>`
+                                : `<div class="json-row"><span class="json-value">${esc(String(item))}</span></div>`
+                          ).join("")}</div>`
+                        : parseJSON(parsed, filePath);
+                } catch (e) {
+                    currentHTML = `<div class="error-state">
+                        <div class="icon">⚠️</div>
+                        <p>خطأ في قراءة JSON</p>
+                        <p style="font-size:12px;color:var(--dim);margin-top:4px;">${esc(e.message)}</p>
+                        <pre style="margin-top:16px;font-size:12px;color:var(--dim);
+                                    background:rgba(255,255,255,0.03);padding:16px;
+                                    border-radius:10px;max-width:100%;overflow:auto;text-align:right;">${esc(trimmed)}</pre>
+                    </div>`;
+                }
+            } else {
+                currentHTML = parseText(trimmed);
+            }
+
+            container.innerHTML = currentHTML;
+            const q = document.getElementById("searchInput").value;
+            if (q.trim()) highlightTextNodes(container, q);
+        })
+        .catch(err => {
+            currentHTML = "";
+            container.innerHTML = `<div class="error-state">
+                <div class="icon">❌</div>
+                <p>تعذّر تحميل الملف</p>
+                <p style="font-size:12px;color:var(--dim);margin-top:4px;">${esc(err.message)}</p>
+            </div>`;
+        });
+}
+
+/* ═══════════════════════════════════════════════════
+   BOOTSTRAP
+═══════════════════════════════════════════════════ */
+const searchInput = document.getElementById("searchInput");
+searchInput.addEventListener("input", () => applySearch(searchInput.value));
+
+fetch("files.json")
+    .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    })
+    .then(data => {
+        const infoList   = document.getElementById("infoList");
+        const theoryList = document.getElementById("theoryList");
+
+        function cleanName(file) {
+            return file.replace(/\.(txt|phso|json)$/i, "");
+        }
+
+        function createItem(file, icon, container, isTheory) {
+            const div = document.createElement("div");
+            div.className = "file-item" + (isTheory ? " theory-item" : "");
+            const ic = file.endsWith(".json") ? "🗂" : icon;
+            div.innerHTML = `<span class="marker-dot"></span><span>${ic}</span>${cleanName(file)}`;
+            div.onclick = () => {
+                document.querySelectorAll(".file-item").forEach(el => el.classList.remove("active"));
+                div.classList.add("active");
+                loadFile("/" + file);
+            };
+            container.appendChild(div);
+        }
+
+        (data.infoFiles   || []).forEach(f => createItem(f, "📄", infoList,   false));
+        (data.theoryFiles || []).forEach(f => createItem(f, "🧠", theoryList, true));
+    })
+    .catch(err => {
+        document.getElementById("infoList").innerHTML =
+            `<p style="color:#ff3cac;font-size:13px;padding:8px;">⚠️ ${esc(err.message)}</p>`;
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #e0e0f0;
+    --text-dim: #6b6b8a;
+    --json-bg: #0d1117;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+    background-image: 
+      radial-gradient(ellipse at 20% 50%, rgba(108,99,255,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(255,101,132,0.06) 0%, transparent 50%);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  header h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 2.4rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #6c63ff, #ff6584, #43e97b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -1px;
+  }
+
+  header p {
+    color: var(--text-dim);
+    font-size: 0.95rem;
+    margin-top: 0.4rem;
+    font-weight: 400;
+  }
+
+  .main-card {
+    width: 100%;
+    max-width: 860px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 8px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(108,99,255,0.1);
+  }
+
+  .editor-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; }
+  .dot.y { background: #febc2e; }
+  .dot.g { background: #28c840; }
+  .editor-title { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--text-dim); margin-right: auto; }
+
+  #editor {
+    min-height: 140px;
+    padding: 1.2rem 1.4rem;
+    outline: none;
+    cursor: text;
+    line-height: 2.2;
+    font-size: 1rem;
+    word-break: break-all;
+    position: relative;
+  }
+
+  #editor:empty::before {
+    content: 'اكتب هنا...';
+    color: var(--text-dim);
+    pointer-events: none;
+    font-family: 'Cairo', sans-serif;
+  }
+
+  #editor.show-placeholder::before {
+    content: 'اكتب هنا...';
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .word-chip {
+    display: inline-block;
+    background: rgba(108,99,255,0.12);
+    border: 1px solid rgba(108,99,255,0.25);
+    border-radius: 6px;
+    padding: 1px 8px;
+    margin: 3px 3px;
+    cursor: context-menu;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9em;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    vertical-align: middle;
+    user-select: none;
+    position: relative;
+  }
+
+  .word-chip:hover {
+    background: rgba(108,99,255,0.22);
+    border-color: rgba(108,99,255,0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 12px rgba(108,99,255,0.2);
+  }
+
+  .word-chip.has-props {
+    border-color: rgba(67,233,123,0.5);
+    background: rgba(67,233,123,0.08);
+  }
+
+  .word-chip.is-download {
+    border-color: rgba(255,101,132,0.5);
+    background: rgba(255,101,132,0.08);
+  }
+
+  /* Context Menu */
+  #ctx-menu {
+    position: fixed;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem;
+    min-width: 240px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    z-index: 1000;
+    display: none;
+    animation: menuIn 0.15s ease;
+  }
+
+  @keyframes menuIn {
+    from { opacity: 0; transform: scale(0.95) translateY(-5px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .ctx-word-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--accent);
+    padding: 0.3rem 0.6rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.4rem;
+  }
+
+  .ctx-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.1s;
+    font-size: 0.88rem;
+  }
+
+  .ctx-row:hover { background: rgba(255,255,255,0.06); }
+
+  .ctx-row label { cursor: pointer; flex: 1; display: flex; align-items: center; gap: 0.5rem; }
+
+  .ctx-row input[type="color"] {
+    width: 28px; height: 28px;
+    border: none; border-radius: 5px;
+    cursor: pointer; padding: 0;
+    background: none;
+  }
+
+  .ctx-row input[type="number"] {
+    width: 65px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 3px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    outline: none;
+  }
+
+  .ctx-row input[type="checkbox"] { accent-color: var(--accent2); width: 15px; height: 15px; }
+
+  .ctx-dn-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.45rem 0.6rem;
+    border-top: 1px solid var(--border);
+    margin-top: 0.4rem;
+  }
+
+  .ctx-dn-row label { font-size: 0.82rem; color: var(--text-dim); }
+
+  .ctx-dn-row input[type="text"] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 5px 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .ctx-dn-row input[type="text"]:focus { border-color: var(--accent); }
+
+  .ctx-reset {
+    text-align: center;
+    color: var(--accent2);
+    font-size: 0.8rem;
+    padding: 0.4rem;
+    cursor: pointer;
+    border-top: 1px solid var(--border);
+    margin-top: 0.4rem;
+    border-radius: 0 0 8px 8px;
+    transition: background 0.1s;
+  }
+
+  .ctx-reset:hover { background: rgba(255,101,132,0.1); }
+
+  /* JSON Output */
+  .json-section {
+    border-top: 1px solid var(--border);
+  }
+
+  .json-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.2rem;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .json-header span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+  }
+
+  .copy-btn {
+    background: rgba(108,99,255,0.15);
+    border: 1px solid rgba(108,99,255,0.3);
+    color: var(--accent);
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: 'Cairo', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover { background: rgba(108,99,255,0.3); }
+  .copy-btn.copied { background: rgba(67,233,123,0.2); border-color: rgba(67,233,123,0.4); color: var(--accent3); }
+
+  #json-output {
+    padding: 1.2rem 1.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    background: var(--json-bg);
+    min-height: 120px;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre;
+    color: #cdd9e5;
+  }
+
+  /* JSON Syntax Highlighting */
+  .j-key { color: #79c0ff; }
+  .j-str { color: #a5d6ff; }
+  .j-num { color: #f2cc60; }
+  .j-bool { color: #ff7b72; }
+  .j-brace { color: #6e7681; }
+  .j-color-val { color: #ff7b72; }
+
+  /* Hint bar */
+  .hint-bar {
+    display: flex;
+    gap: 1rem;
+    padding: 0.6rem 1.2rem;
+    background: rgba(108,99,255,0.04);
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .hint {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+
+  .hint kbd {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text);
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .badge.color { background: rgba(255,101,132,0.2); color: #ff6584; }
+  .badge.size { background: rgba(108,99,255,0.2); color: #6c63ff; }
+  .badge.dl { background: rgba(67,233,123,0.2); color: #43e97b; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>{ JSON Maker }</h1>
+  <p>اكتب أي نص، تحكّم في كل كلمة، واحصل على JSON جاهز فوراً</p>
+</header>
+
+<div class="main-card">
+  <div class="editor-header">
+    <div class="dot r"></div>
+    <div class="dot y"></div>
+    <div class="dot g"></div>
+    <span class="editor-title">editor.txt</span>
+  </div>
+
+  <div id="editor" contenteditable="true" spellcheck="false"></div>
+
+  <div class="hint-bar">
+    <div class="hint"><kbd>Right Click</kbd> على كلمة لتعديل خصائصها</div>
+    <div class="hint"><span class="badge color">⬤ لون</span> اختيار لون الكلمة</div>
+    <div class="hint"><span class="badge size">Aa حجم</span> تغيير حجم الخط</div>
+    <div class="hint"><span class="badge dl">↓ تنزيل</span> تحويل لرابط تنزيل</div>
+  </div>
+
+  <div class="json-section">
+    <div class="json-header">
+      <span>output.json</span>
+      <button class="copy-btn" id="copy-btn" onclick="copyJSON()">نسخ JSON</button>
+    </div>
+    <div id="json-output"></div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div id="ctx-menu">
+  <div class="ctx-word-label" id="ctx-word-label">"كلمة"</div>
+  
+  <div class="ctx-row">
+    <label>
+      🎨 لون الكلمة
+      <input type="color" id="ctx-color" value="#e0e0f0" oninput="applyProp('color', this.value)">
+    </label>
+  </div>
+
+  <div class="ctx-row">
+    <label>
+      🔠 حجم الخط (px)
+      <input type="number" id="ctx-size" value="16" min="8" max="72" oninput="applyProp('size', parseInt(this.value))">
+    </label>
+  </div>
+
+  <div class="ctx-row">
+    <label>
+      <input type="checkbox" id="ctx-bold" onchange="applyProp('bold', this.checked)"> 
+      𝐁 خط عريض
+    </label>
+  </div>
+
+  <div class="ctx-dn-row">
+    <label>
+      <input type="checkbox" id="ctx-dl-check" onchange="toggleDL(this.checked)">
+      ⬇️ تحويل لرابط تنزيل
+    </label>
+    <input type="text" id="ctx-dl-name" placeholder="اسم الملف: index.html" oninput="applyProp('download', this.value)" style="display:none">
+  </div>
+
+  <div class="ctx-reset" onclick="resetWord()">↺ إزالة كل الخصائص</div>
+</div>
+
+<script>
+  // State
+  const words = {}; // id -> {text, color, size, bold, download}
+  let wordCounter = 0;
+  let activeWordId = null;
+  let lastText = '';
+
+  const editor = document.getElementById('editor');
+  const ctxMenu = document.getElementById('ctx-menu');
+
+  // ─── Editor Input ───────────────────────────────
+  editor.addEventListener('input', () => {
+    rebuildWords();
+  });
+
+  function getRawText() {
+    let t = '';
+    editor.childNodes.forEach(node => {
+      if (node.nodeType === Node.TEXT_NODE) t += node.textContent;
+      else if (node.classList && node.classList.contains('word-chip')) t += node.dataset.text;
+      else if (node.tagName === 'BR') t += '\n';
+    });
+    return t;
+  }
+
+  function rebuildWords() {
+    // Get current full text from editor
+    let fullText = '';
+    editor.childNodes.forEach(node => {
+      if (node.nodeType === Node.TEXT_NODE) fullText += node.textContent;
+      else if (node.classList && node.classList.contains('word-chip')) fullText += node.dataset.text;
+      else if (node.tagName === 'BR') fullText += '\n';
+    });
+
+    if (fullText === lastText) return;
+    lastText = fullText;
+
+    // Tokenize: split keeping spaces
+    const tokens = fullText.split(/(\s+)/);
+
+    // Preserve existing word props by text
+    const existingByText = {};
+    Object.values(words).forEach(w => {
+      if (!existingByText[w.text]) existingByText[w.text] = {...w};
+    });
+
+    // Clear words
+    Object.keys(words).forEach(k => delete words[k]);
+
+    // Rebuild editor
+    editor.innerHTML = '';
+
+    tokens.forEach(token => {
+      if (!token) return;
+      if (/^\s+$/.test(token)) {
+        editor.appendChild(document.createTextNode(token));
+        return;
+      }
+      // Create chip
+      const id = 'w' + (++wordCounter);
+      const props = existingByText[token] || { text: token, color: null, size: null, bold: false, download: null };
+      props.text = token;
+      words[id] = props;
+
+      const chip = createChip(id, props);
+      editor.appendChild(chip);
+    });
+
+    restoreCursor();
+    generateJSON();
+  }
+
+  function createChip(id, props) {
+    const chip = document.createElement('span');
+    chip.className = 'word-chip' + (props.download ? ' is-download' : (props.color || props.size || props.bold ? ' has-props' : ''));
+    chip.dataset.id = id;
+    chip.dataset.text = props.text;
+    chip.textContent = props.text;
+
+    if (props.color) chip.style.color = props.color;
+    if (props.size) chip.style.fontSize = props.size + 'px';
+    if (props.bold) chip.style.fontWeight = 'bold';
+    if (props.download) {
+      chip.style.color = '#ff6584';
+      chip.title = '↓ ' + props.download;
+    }
+
+    chip.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      openCtxMenu(e, id);
+    });
+
+    return chip;
+  }
+
+  // ─── Cursor Save/Restore ────────────────────────
+  function saveCursor() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    return null; // simplified - just move cursor to end after rebuild
+  }
+  function restoreCursor() {
+    // Move caret to end of editor
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  // ─── Context Menu ───────────────────────────────
+  function openCtxMenu(e, id) {
+    activeWordId = id;
+    const props = words[id];
+    
+    document.getElementById('ctx-word-label').textContent = '"' + props.text + '"';
+    document.getElementById('ctx-color').value = props.color || '#e0e0f0';
+    document.getElementById('ctx-size').value = props.size || 16;
+    document.getElementById('ctx-bold').checked = props.bold || false;
+    
+    const hasDl = !!props.download;
+    document.getElementById('ctx-dl-check').checked = hasDl;
+    const dlInput = document.getElementById('ctx-dl-name');
+    dlInput.style.display = hasDl ? 'block' : 'none';
+    dlInput.value = props.download || '';
+
+    const menuW = 250, menuH = 220;
+    let x = e.clientX, y = e.clientY;
+    if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 10;
+    if (y + menuH > window.innerHeight) y = window.innerHeight - menuH - 10;
+
+    ctxMenu.style.left = x + 'px';
+    ctxMenu.style.top = y + 'px';
+    ctxMenu.style.display = 'block';
+  }
+
+  document.addEventListener('click', e => {
+    if (!ctxMenu.contains(e.target)) ctxMenu.style.display = 'none';
+  });
+
+  document.addEventListener('contextmenu', e => {
+    const chip = e.target.closest('.word-chip');
+    if (!chip) ctxMenu.style.display = 'none';
+  });
+
+  function applyProp(key, value) {
+    if (!activeWordId || !words[activeWordId]) return;
+    words[activeWordId][key] = value;
+    refreshChip(activeWordId);
+    generateJSON();
+  }
+
+  function toggleDL(checked) {
+    const dlInput = document.getElementById('ctx-dl-name');
+    dlInput.style.display = checked ? 'block' : 'none';
+    if (!checked) applyProp('download', null);
+    else applyProp('download', dlInput.value || '');
+  }
+
+  function resetWord() {
+    if (!activeWordId) return;
+    const text = words[activeWordId].text;
+    words[activeWordId] = { text, color: null, size: null, bold: false, download: null };
+    refreshChip(activeWordId);
+    generateJSON();
+    ctxMenu.style.display = 'none';
+  }
+
+  function refreshChip(id) {
+    const chip = editor.querySelector(`[data-id="${id}"]`);
+    if (!chip) return;
+    const props = words[id];
+    chip.style.color = props.color || '';
+    chip.style.fontSize = props.size ? props.size + 'px' : '';
+    chip.style.fontWeight = props.bold ? 'bold' : '';
+    chip.title = props.download ? '↓ ' + props.download : '';
+    chip.className = 'word-chip' + (props.download ? ' is-download' : (props.color || props.size || props.bold ? ' has-props' : ''));
+    if (props.download) chip.style.color = '#ff6584';
+  }
+
+  // ─── JSON Generation ────────────────────────────
+  function generateJSON() {
+    const wordList = [];
+    editor.querySelectorAll('.word-chip').forEach(chip => {
+      const id = chip.dataset.id;
+      const props = words[id];
+      if (!props) return;
+      const obj = { word: props.text };
+      if (props.color) obj.color = props.color;
+      if (props.size) obj.fontSize = props.size;
+      if (props.bold) obj.bold = true;
+      if (props.download) obj.download = props.download;
+      wordList.push(obj);
+    });
+
+    const rawText = wordList.map(w => w.word).join(' ');
+    const hasProps = wordList.some(w => Object.keys(w).length > 1);
+
+    let json;
+    if (!hasProps) {
+      json = { info: rawText };
+    } else {
+      json = {
+        info: rawText,
+        words: wordList
+      };
+    }
+
+    renderJSON(json);
+  }
+
+  function renderJSON(obj) {
+    const out = document.getElementById('json-output');
+    out.innerHTML = syntaxHighlight(JSON.stringify(obj, null, 2));
+  }
+
+  function syntaxHighlight(json) {
+    return json
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, match => {
+        let cls = 'j-num';
+        if (/^"/.test(match)) {
+          if (/:$/.test(match)) cls = 'j-key';
+          else if (/^"#[0-9a-fA-F]{3,8}"/.test(match)) cls = 'j-color-val';
+          else cls = 'j-str';
+        } else if (/true|false/.test(match)) cls = 'j-bool';
+        return `<span class="${cls}">${match}</span>`;
+      })
+      .replace(/[{}\[\]]/g, m => `<span class="j-brace">${m}</span>`);
+  }
+
+  function copyJSON() {
+    const out = document.getElementById('json-output').textContent;
+    navigator.clipboard.writeText(out).then(() => {
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = '✓ تم النسخ';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'نسخ JSON'; btn.classList.remove('copied'); }, 1800);
+    });
+  }
+
+  // ─── Init ───────────────────────────────────────
+  generateJSON();
+
+  // Handle paste as plain text
+  editor.addEventListener('paste', e => {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, text);
+  });
+</script>
+</body>
+</html>
